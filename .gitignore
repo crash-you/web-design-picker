@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.local
+design-lab/
+design-lab-*/
+playwright-report/
+test-results/
+*.zip
+*.log
