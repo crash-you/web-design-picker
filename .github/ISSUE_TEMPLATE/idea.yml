@@ -1,0 +1,18 @@
+name: 我的网站想这样改
+description: 分享一个设计难题，或建议一个新的选择项
+title: "[建议] "
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 访客来你的网站想做什么？
+      placeholder: 读者想从我的长文章里找到一段代码，复制到自己的编辑器。
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: 你希望能对比哪些方案？
+      description: 可以用自己的话描述，无需设计术语。请勿包含个人信息或非公开项目内容。
+    validations:
+      required: true

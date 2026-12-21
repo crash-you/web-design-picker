@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>折页 · 读书笔记设计选择器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#20242c;background:#eff1f5}
+button,input,select{font:inherit;accent-color:#3458ce;color:inherit}
+button,select{background:white;border:1px solid #dce0e7;border-radius:7px;cursor:pointer;padding:7px 11px}
+button:hover:not(:disabled){background:#eef2ff;color:#2444ae}
+button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],.chosen{border-color:#3458ce;color:#2846b0;background:#f0f4ff}
+:focus-visible{outline:3px solid #3458ce;outline-offset:2px}button.primary{background:#3156cf;color:white;border-color:#3156cf}
+.top,.row,.group,.tools,.heading,.tabs,.history{display:flex;align-items:center;gap:8px}
+.top{height:62px;background:white;padding:0 19px;border-bottom:1px solid #dce0e7;gap:14px}
+.logo{font:bold 17px/1.2 Arial,sans-serif;letter-spacing:-.5px;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.logo svg{width:27px}.tag{font-size:12px;color:#646e80;padding-left:14px;border-left:1px solid #d8dde6}
+.grow{flex:1}.top button,.tools button,.tools select{font-size:13px;white-space:nowrap}.group,.history{gap:4px}
+.history button,.bare{border:0;padding:6px 8px;background:transparent}
+.history button{font-size:21px;line-height:1}
+main{height:calc(100dvh - 62px);display:grid;grid-template-columns:302px minmax(0,1fr)}
+aside{background:white;overflow:auto;scrollbar-width:thin;padding:2px 20px 22px;border-right:1px solid #dde1e8}
+section{padding:15px 0;border-bottom:1px solid #e6e8ed}h2,summary{font-size:14px;font-weight:650;margin:0}summary{cursor:pointer}small,.note{font-size:12px;color:#616b7b}
+.heading{justify-content:space-between;margin-bottom:10px}.heading button,.lock{font-size:12px;padding:3px 6px;color:#465baa;border:0}
+.layouts{display:grid;gap:7px}.layout{display:flex;align-items:center;padding:9px 10px;gap:13px;text-align:left}
+.layout svg{width:52px;height:37px;flex:none}.layout b,.layout small{display:block}.layout small{margin-top:2px;font-size:11px}
+.chosen:after{content:"✓";margin-left:auto}
+.row{justify-content:space-between;margin:10px 0 5px;font-size:13px}
+.row select{max-width:60%;padding:4px}.row input[type=checkbox]{margin:0}
+input[type=range]{width:100%;margin:0;height:15px;cursor:pointer}input[type=color]{border:1px solid #d5dae2;width:38px;height:26px;background:white;border-radius:4px}
+output{font-variant-numeric:tabular-nums;color:#334c97}details{margin-top:9px}details summary{font-size:13px}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.colors button{padding:4px;font-size:11px}
+.swatch{display:block;border-radius:3px;height:25px;border:1px solid #0001;margin-bottom:3px}
+#canvas{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tools{height:58px;flex:none;justify-content:space-between;padding:0 21px}
+.tools button,.tools select{background:transparent;border-color:transparent;padding:5px 8px}
+.tools button[aria-pressed=true]{color:#192135;box-shadow:0 1px 4px #1b2b4520;border-color:#dadde3;background:white}
+.tabs{background:#e2e6ec;border-radius:8px;padding:3px;gap:2px}
+#stage{flex:1;min-height:0;overflow:hidden;margin:0 22px 22px;position:relative}
+iframe{position:absolute;top:0;left:0;transform-origin:0 0;border:0;background:white}
+#frame{position:relative;margin:auto;background:white;overflow:hidden;border:1px solid #dce0e7;border-radius:6px}
+.hide main{grid-template-columns:minmax(0,1fr)}.hide aside,.full .top,.full aside,.full .tools{display:none}
+.full main{height:100dvh;display:block}.full #canvas{height:100%}.full #stage{margin:0}
+#exit{position:fixed;right:15px;bottom:12px;display:none;z-index:4}.full #exit{display:block}
+dialog{border:1px solid #dbe0ea;box-shadow:0 15px 100px #0002;border-radius:13px;padding:22px;width:min(420px,93vw);color:inherit}
+dialog::backdrop{background:#15223850}.downloads{display:grid;gap:9px}.downloads button{text-align:left}
+#notice{position:fixed;z-index:9;bottom:20px;left:50%;transform:translateX(-50%);background:#172441;color:white;border-radius:9px;padding:10px 15px;max-width:88vw}
+#notice:empty{display:none}.end{padding:15px 0;display:grid;gap:8px}.end button{font-size:13px}
+#slots{display:grid;gap:5px}#slots button:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#feedback{margin-top:8px;color:#52606f;font-size:12px}#storeWarning{color:#9c3713;font-size:12px}
+@media(max-width:1000px){.tools{padding:0 10px}.tools button,.tools select{font-size:12px;padding:5px}#stage{margin:0 10px 10px}.tag{display:none}main{grid-template-columns:264px minmax(0,1fr)}aside{padding:0 14px}.logo{font-size:15px}}
+@media(max-width:820px){.top{padding:0 10px;gap:6px;height:54px}.logo span{display:none}.logo svg{width:24px}.top button{padding:6px}.history button{font-size:18px;padding:5px}main{height:calc(100dvh - 54px);display:block}aside{position:fixed;inset:54px auto 0 0;width:min(316px,92vw);box-shadow:9px 6px 15px #14223718;z-index:3}#canvas{height:100%}.tools{height:auto;min-height:54px;flex-wrap:wrap;gap:4px;padding:8px}.tabs{gap:0}#stage{margin:0 5px 5px}}
+@media(max-width:450px){.tools .tabs{order:3;width:100%;justify-content:space-between}.tabs button{flex:1}.top .history{gap:0}.logo{display:none}.top button{font-size:12px}.history button{font-size:18px}}
+</style></head>
+<body>
+<header class="top">
+<div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#3358d1" d="M1 3h13v26H1zm16 0h14v11H17z"/><path fill="#7792ed" d="m17 16 14 6-6 2-2 7z"/></svg><span>Web Design Picker</span></div>
+<span class="tag" id="project"></span><span class="grow"></span>
+<div class="history"><button id="undo" title="撤销" aria-label="撤销">↶</button><button id="redo" title="重做" aria-label="重做">↷</button></div>
+<button id="toggle">收起面板</button><button id="save">保存方案</button><button class="primary" id="export">导出设计 ↗</button>
+</header>
+<main>
+<aside aria-label="设计选项">
+<div id="storeWarning"></div>
+<section><div class="heading"><h2>选择布局</h2><button class="bare" id="recommend">推荐方案</button></div>
+<div id="layouts" class="layouts"></div><div id="feedback"></div></section>
+<section><div class="heading"><h2>配色</h2><button class="lock" data-lock="colors">锁定配色</button></div>
+<div id="colors" class="colors"></div>
+<details><summary>自定义颜色与对比度</summary><div id="custom"></div><div class="note" id="contrast"></div></details></section>
+<section><div class="heading"><h2>字体与排版</h2><button class="lock" data-lock="type">锁定排版</button></div><div id="type"></div></section>
+<section><div class="heading"><h2>留白与细节</h2><button class="lock" data-lock="space">锁定细节</button></div><div id="space"></div></section>
+<section><div class="heading"><h2>我的方案</h2><small>保存在本机</small></div><div id="slots"></div></section>
+<div class="end"><button id="load">导入 design-tokens.json</button><input type="file" accept=".json" hidden id="file"><button id="reset">恢复默认设计</button><small>锁定后，切换布局保留选中的参数组。手动编辑、恢复方案和导入配置不受锁定限制。</small></div>
+</aside>
+<div id="canvas">
+<div class="tools">
+<select id="page" aria-label="预览页面"></select>
+<div id="sizes" class="tabs" aria-label="视口宽度"><button data-width="0">自适应</button><button data-width="1440">桌面 1440</button><button data-width="768">平板 768</button><button data-width="390">手机 390</button></div>
+<div class="group"><button id="compare">对比</button><button id="expand">全屏 ↗</button></div>
+</div>
+<div id="stage"><div id="frame"><iframe title="网站预览" sandbox="allow-same-origin"></iframe></div></div>
+</div></main>
+<button id="exit">退出全屏 Esc</button>
+<dialog id="dialog"><div class="heading"><h2>导出当前设计</h2><button class="bare" id="close">关闭 ×</button></div>
+<p class="note">点文件名下载。保留 JSON，方便下次接着改。</p><div id="downloads" class="downloads"></div><p id="exportNote" class="note" role="status"></p></dialog>
+<div id="notice" role="status"></div>
+<script>
+'use strict';
+
+const SITE = {
+ id:'zheye-reading-journal', title:'折页', audience:'想按主题挑书、读一篇个人短评的访客',
+ task:'选一个主题，点书名或封面看短评。返回书架时保留筛选和阅读位置。',
+ boundary:'预览中的书、作者、封面与短评均为虚构示例。页面离线运行，配置保存在本机浏览器。',
+ pages:['读书笔记','短评详情'],
+ recommendation:'推荐主题书架。主题和书名放在同一屏，便于挑书。想先读几句，可试试短评目录。',
+ rule:'以折角书页作标记。主题显示匹配数量和选中状态，搜索匹配书名或作者。书名、封面和导读共用短评入口。短评页保留返回入口，下一篇沿用当前主题和搜索结果。',
+ original:''
+};
+const themes=[
+ ['宣纸','#faf8f2','#252922','#9d391e','#d9d5c9'],
+ ['蓝墨','#f4f6f9','#192c47','#234bb3','#ced7e3'],
+ ['茶青','#f5f7f1','#203830','#086452','#c8d5ca'],
+ ['夜读','#1e2428','#f6f2e8','#f5b98b','#4f595d']
+];
+const layouts=[
+ {name:'主题书架',hint:'按主题挑选封面和书名',icon:'M3 4h26v3H3zm0 6h44v2H3zm0 5h12v16H3zm16 0h12v16H19zm16 0h12v16H35z',theme:0,
+  why:SITE.recommendation,params:{font:'serif',title:45,gap:28,radius:2,shadow:'soft',summary:'off'}},
+ {name:'短评目录',hint:'每行一本，附一句导读',icon:'M3 4h44v3H3zm0 6h6v6H3zm10 0h34v2H13zm0 4h25v1H13zM3 18h6v6H3zm10 0h34v2H13zm0 4h25v1H13zM3 26h6v6H3zm10 0h34v2H13zm0 4h25v1H13z',theme:1,
+  why:'一句导读能看出短评的角度。一屏容得下更多书名，封面细节会缩小。',params:{font:'sans',title:38,gap:20,radius:0,shadow:'none',summary:'on'}},
+ {name:'单篇选读',hint:'展示一篇节选，侧栏换书',icon:'M3 4h44v3H3zm0 8h12v18H3zm15 0h13v4H18zm0 8h13v2H18zm0 4h10v2H18zm17-12h12v3H35zm0 6h12v3H35zm0 6h12v3H35z',theme:2,
+  why:'想从一篇笔记开始读时，先看节选，再从目录换书。横向比较书目需要多点几次。',params:{font:'serif',bodyFont:'serif',title:46,gap:34,radius:3,shadow:'deep',summary:'on'}}
+];
+
+const colorLabels={paper:'背景',ink:'文字',accent:'强调色',line:'分隔线'};
+const specs={
+ font:['标题字体',{serif:'宋体 · 标题',sans:'黑体 · 标题'}],
+ bodyFont:['正文字体',{sans:'黑体 · 正文',serif:'宋体 · 正文'}],
+ title:['标题字号',32,72,1,'px'],body:['正文字号',14,21,1,'px'],
+ leading:['正文行高',1.35,2.15,.05,''],weight:['标题字重',400,800,100,''],
+ tracking:['标题字距',-1,4,.5,'px'],measure:['阅读宽度',24,46,1,'em'],
+ gap:['区块间距',14,56,2,'px'],margin:['页面边距',3,10,1,'%'],
+ width:['内容宽度',840,1360,20,'px'],radius:['圆角',0,24,1,'px'],
+ border:['分隔线',1,3,1,'px'],shadow:['书封阴影',{none:'关闭',soft:'柔和',deep:'浓重'}],
+ summary:['首页一句导读',{on:'显示',off:'隐藏'}],motion:['悬停过渡',0,500,50,'ms']
+};
+const sets={colors:Object.keys(colorLabels),type:Object.keys(specs).slice(0,8),space:Object.keys(specs).slice(8)};
+const standard={font:'serif',bodyFont:'sans',title:52,body:16,leading:1.7,weight:700,tracking:0,measure:34,gap:30,margin:6,width:1160,radius:3,border:1,shadow:'none',summary:'on',motion:150};
+const families={serif:'"Noto Serif CJK SC","Songti SC","STSong","SimSun",serif',sans:'"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif'};
+const shadows={none:'none',soft:'0 6px 15px #0001',deep:'0 10px 28px #0003'};
+function palette(i){return Object.fromEntries(sets.colors.map((name,j)=>[name,themes[i][j+1]]))}
+function preset(i){return {layout:i,...standard,...layouts[i].params,...palette(layouts[i].theme)}}
+const $=id=>document.getElementById(id), preview=document.querySelector('iframe');
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function variables(s){
+ const entries={heading:families[s.font],copy:families[s.bodyFont],elevation:shadows[s.shadow]};
+ for(const k of sets.colors)entries[k]=s[k];
+ for(const [k,v] of Object.entries(specs))if(v.length>2)entries[k]=s[k]+v[4];
+ return ':root {\n'+Object.entries(entries).map(([k,v])=>'  --wdp-'+k+': '+v+';').join('\n')+'\n}';
+}
+
+// 预览内容。业务页面和外层控制面板隔离，原生按钮通过 data-* 属性导航。
+
+const books=[
+ ['潮汐邮局','陈漫','小说','潮水涨起来，邮差得换一条路。','我原以为线索在那封迟到十年的信里。读到最后，牵挂我的却是邮差上班带的两双鞋。早晨穿胶鞋过浅滩，进镇前换上擦亮的皮鞋。','镇里的人搬走后，他照样在那块石头上换鞋。写一个人的体面，用这个动作就够了。','TIDAL POST','#e4b658','#153e42','#f8e6bc'],
+ ['一棵树的慢信','黎青禾','自然','树的四季，藏在一页页改过的素描里。','作者在窗边画了十二年。前几页看得出她想画一棵完整的树，往后翻，纸上只剩几道细线，记着枝条从哪儿断开。','我喜欢夹在书末的索引。按月份找树叶，按年份找伤口，两种次序能读出两棵树。','SLOW LETTERS','#214c3c','#f2e9bd','#8ba269'],
+ ['走廊尽头的灯','吴桐','日常','写一栋楼的邻居，从谁关灯写起。','每户人家的门口摆着什么，读到第三章我都记住了。门里的人却始终没出场。','直到电灯坏了，六个人摸着墙走上来，大家在楼梯拐角报出自己的门牌号。我跟着声音，把这些名字放回各自的门垫上。','AFTER HOURS','#bd492d','#fff2d2','#432c38'],
+ ['候鸟地图','唐沅','自然','同一处浅滩，每年换一批房客。','我拿铅笔跟着作者标鸟群停歇的水塘，几页纸后，线拐到了一间修车铺。铺子的老板每天开门，顺手把水位刻在门框上。','全书最有用的一张图，是这扇门框的拓印。','FLIGHT PATHS','#b6d4df','#193c65','#f7ecd3'],
+ ['七号排练厅','孟弦','小说','台词背熟了，开门的声音还得排练。','整本书讲一台戏的最后一周。作者把开场前的杂音写得很细，谁在抖报纸，谁咳了两声，谁把一枚硬币掉进暖气片。','幕布升起来，故事结束。我翻回第一页，终于听出了那声门响。','REHEARSAL NO. 7','#312d50','#f6d7bc','#d57e5b'],
+ ['半张餐桌','林贝','日常','一人吃饭，另一半桌子拿来做什么？','花瓶、旧杂志、没寄出去的快递。每一章从桌面的一件东西起笔，写完一个人来吃晚饭的经过。','读到搬家那一页，餐桌第一次空出来。我有点舍不得那堆杂物。','AT THE TABLE','#ebd9b1','#7d3823','#527260'],
+ ['在星期三借一把伞','罗遥','小说','每到周三，失物招领处多出一把红伞。','作者让我连续猜错了三回伞的主人。后来我把注意力放到登记簿上，发现值班人的笔迹隔几章就换一次。','这本书适合读两遍。第二遍，跟着那些涂改过的日期走。','WEDNESDAY','#a63730','#ffe4b8','#391f29'],
+ ['山谷里的声音档案','周谷','自然','听一条溪流穿过不同的石头。','每段录音前有一页手绘地图，画着话筒的位置。我照着图想象耳朵贴近水面，才发现一块石头就能把水声分成两股。','末尾的空白页留给读者。我的第一条记录是窗外排水管里的雨。','VALLEY RECORDS','#35576c','#f9e5b6','#92b5b2'],
+ ['从旧货市场带回家的那只蓝色搪瓷杯','杜微','日常','沿着一只杯子的缺口，找到两户人家。','开头几篇写挑旧货，我更喜欢后半本写修补的部分。杯沿缺了一块，摊主让作者带回家，等下一次赶集带一小罐蓝漆来。','等漆的那几个月，她把杯子拿来养葱。看到这儿，我觉得缺口留着也好。','SECOND HAND','#d8d7b2','#233e66','#c46936']
+];
+const topics=['全部',...new Set(books.map(b=>b[2]))];
+let topic='全部',query='',homeY=0,focusTarget='';
+function matches(){
+ const q=query.trim().toLowerCase();
+ return books.map((b,i)=>i).filter(i=>(topic==='全部'||books[i][2]===topic)&&books[i].slice(0,2).join(' ').toLowerCase().includes(q));
+}
+const number=n=>String(n).padStart(2,'0');
+function cover(i){
+ const [name,author,,,,,eng,bg,fg,alt]=books[i];
+ const repeat=(n,draw)=>Array.from({length:n},(_,k)=>draw(k)).join('');
+ const art=[
+ `<circle cx="144" cy="138" r="40" fill="${alt}"/><path d="M0 171L47 147 94 170 127 158 202 173V300H0Z"/><g fill="none" stroke="${alt}" stroke-width="1.2">${repeat(12,k=>`<path d="M-10 ${181+k*8}q25 -13 51 0t52 0t52 0t62 0"/>`)}</g><path d="m36 134 20-38v38zm24-18 18 18H60zm-31 21h56l-10 8H39z"/>`,
+ `<path d="M42 300Q48 190 168 77" fill="none" stroke="${fg}" stroke-width="2"/>${repeat(8,k=>`<path fill="${k%2?alt:fg}" d="M0 0Q-18-38 32-66Q31-25 0 0" transform="translate(${54+12*k} ${246-20*k}) rotate(${k%2?-41:52}) scale(${1-k*.055})"/>`)}`,
+ `<path fill="${alt}" fill-rule="evenodd" d="M22 300V91H180V300ZM59 300V113H146V300Z"/><path d="M70 300V135Q70 77 132 135V300"/><path fill="${alt}" d="M82 300V236L132 175V300Z"/><path d="M101 95v39" stroke="${alt}" stroke-width="2"/><circle cx="101" cy="143" r="12"/>`,
+ `<circle cx="78" cy="159" r="56" fill="${alt}"/>${repeat(7,k=>`<path transform="translate(${(25+k*73)%162} ${114+k*20}) rotate(-14) scale(${.53+k*.14})" d="M-26 0Q-13-4 0 5Q13-4 26 0Q10 1 0 12Q-12 1-26 0"/>`)}`,
+ `<circle cx="100" cy="174" r="78" fill="${alt}"/>${repeat(9,k=>`<path d="M${22+18*k} ${128+6*k}h11v151h-11z"/>`)}<path fill="${bg}" d="M0 235H200V300H0Z"/>`,
+ `<ellipse cx="97" cy="184" rx="85" ry="72" fill="${alt}"/><g fill="${bg}"><circle cx="93" cy="174" r="45"/><circle cx="151" cy="158" r="13"/></g><circle cx="91" cy="176" r="30"/><path stroke="${bg}" stroke-width="4" d="M34 154v61m6-61v61"/>`,
+ `${repeat(6,k=>`<path d="M${52+k*31} 99l-61 140" stroke="${alt}" stroke-width="2"/>`)}<path d="M26 181a74 61 0 0 1 148 0q-20-16-37 0q-21-16-37 0q-20-16-37 0q-17-16-37 0"/><path d="M100 119v95q0 22-15 10" stroke="${fg}" stroke-width="4" fill="none"/>`,
+ `${repeat(19,k=>`<path stroke="${k%2?fg:alt}" fill="none" stroke-width="2" d="M0 ${90+7*k} Q40 ${190+6*k} 77 ${145+5*k}T200 ${110+6*k}"/>`)}`,
+ `<ellipse cx="102" cy="227" rx="85" ry="9" fill="${alt}"/><circle cx="146" cy="174" r="28" fill="none" stroke="${fg}" stroke-width="9"/><path d="M35 126H147V202Q147 227 89 227T35 202Z"/><ellipse cx="91" cy="126" rx="56" ry="14"/><ellipse cx="91" cy="126" rx="52" ry="11" fill="${bg}"/>`
+ ][i];
+ const lines=name.length>8?[name.slice(0,10),name.slice(10)]:[name];
+ return `<span class="cover" aria-hidden="true"><svg viewBox="0 0 200 285" xmlns="http://www.w3.org/2000/svg" fill="${fg}"><rect width="200" height="285" fill="${bg}"/>${art}<text x="19" y="26" font-family="Georgia,serif" font-size="8" letter-spacing="1.5">${eng}</text>${lines.map((v,k)=>`<text x="17" y="${60+20*k}" style="font-family:var(--wdp-heading)" font-size="${Math.min(28,Math.floor(164/v.length))}" font-weight="700">${v}</text>`).join('')}<rect y="252" width="200" height="34" fill="${bg}"/><text x="19" y="271" font-size="10" letter-spacing="1">${author} 著</text><text x="181" y="271" text-anchor="end" font-family="Georgia,serif" font-size="10">N° ${number(i+1)}</text></svg></span>`;
+}
+
+function paintSite(s,detail,id){
+ const list=matches(),b=books[id],kind=s.layout;
+ const headline=detail?b[0]:'读书笔记';
+ const head=`<header><button class="brand" data-home><svg width="26" height="29" viewBox="0 0 28 31" fill="none" aria-hidden="true"><path d="M1 0H18L27 9V31H1Z" fill="var(--wdp-accent)"/><path d="M18 0V9H27" fill="var(--wdp-paper)" opacity=".8"/><path d="M7 11h6M7 16h14M7 21h9" stroke="var(--wdp-paper)" stroke-width="1.6"/></svg>折页</button><span class="mark">一间私人书房</span><small>虚构示例</small><button data-about>关于</button></header>`;
+ const filters=`<div class="intro"><h1>读书笔记</h1><div class="search" role="search"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.3 12.3 18 18"/></svg><input type="search" aria-label="搜索书名或作者" placeholder="书名或作者" maxlength="120" value="${esc(query)}"><button type="button" data-search>搜索</button></div></div>
+ <nav aria-label="按主题选书">${topics.map((t,j)=>`<button data-topic="${j}" aria-pressed="${t===topic}">${t}<small>${j?books.filter(v=>v[2]===t).length:books.length}</small></button>`).join('')}</nav>
+ ${query?`<div class="result">“${esc(query)}” · 找到 ${list.length} 本 <button data-clear>清除搜索 ×</button></div>`:''}`;
+ const title=i=>`<b>${esc(books[i][0])}</b><span class="meta">${books[i][1]}　/　${books[i][2]}</span>`;
+ const blurb=i=>s.summary==='on'?`<span class="blurb">${books[i][3]}</span>`:'';
+ const shelf=()=>`<div class="books">${list.map(i=>`<button class="entry" data-book="${i}" aria-label="读《${books[i][0]}》短评">${cover(i)}<span class="info">${title(i)}${blurb(i)}</span><span class="go" aria-hidden="true">↗</span></button>`).join('')}</div>`;
+ const feature=()=>`<div class="feature"><article><button data-book="${id}" aria-label="读《${b[0]}》短评">${cover(id)}</button><div><small class="tag">选读　/　${b[2]}</small><h2>${b[0]}</h2><div class="meta">${b[1]} 著</div>${blurb(id)}<p>${b[4]}</p><button class="action" data-book="${id}">读完整短评　↗</button></div></article><div class="index"><h3>${topic} · ${list.length} 本</h3>${list.map((i,j)=>`<button data-pick="${i}" aria-pressed="${i===id}"><small>${number(j+1)}</small>${books[i][0]}</button>`).join('')}</div></div>`;
+ const review=()=>`<button data-back>←　返回${topic==='全部'?'书架':'「'+topic+'」'}</button><article class="reader">${cover(id)}<div><small class="tag">短评　/　${b[2]}</small><h1 tabindex="-1">${headline}</h1><div class="meta">${b[1]} 著</div><p class="lead">${b[3]}</p><p>${b[4]}</p><p>${b[5]}</p>${list.length>1?`<button class="action" data-book="${list[(list.indexOf(id)+1)%list.length]}">下一篇　→</button>`:'<button class="action" data-back>返回书架</button>'}</div></article>`;
+ const empty=`<div class="empty"><h2>没找到匹配的书</h2><p>换个书名、作者或主题试试。</p><button class="action" data-clear>清除搜索</button></div>`;
+ return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${headline} · 折页</title><style>
+ ${variables(s)}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--wdp-paper);color:var(--wdp-ink);font:var(--wdp-body)/var(--wdp-leading) var(--wdp-copy);line-break:strict;overflow-wrap:anywhere;--edge:var(--wdp-border) solid var(--wdp-line);--sub:color-mix(in srgb,var(--wdp-ink) 74%,var(--wdp-paper));--tint:color-mix(in srgb,var(--wdp-accent) 8%,var(--wdp-paper))}
+ main{width:calc(100% - 2 * var(--wdp-margin));max-width:var(--wdp-width);margin:auto}
+ header,.brand,.intro,.search,nav,nav button,.result,footer{display:flex;align-items:center}
+ header{gap:1.4em;padding:1.3em 0;border-bottom:var(--edge);font-size:.88em}
+ .brand{font:700 1.65em/1 var(--wdp-heading);letter-spacing:.1em;gap:.42em}
+ header small{margin-left:auto}.mark,small,.meta,footer,.search input::placeholder{color:var(--sub)}
+ button,input{border:0;background:none;font:inherit;cursor:pointer;padding:0;color:inherit;text-align:left;transition:color var(--wdp-motion),background var(--wdp-motion)}
+ button:hover,button[aria-pressed=true],.tag,.result button{color:var(--wdp-accent)}
+ :focus-visible{outline:3px solid var(--wdp-accent);outline-offset:3px}
+ button:active{opacity:.73}
+ h1,h2,h3,p{margin:0}h1,h2,b{font-family:var(--wdp-heading);font-weight:var(--wdp-weight);line-height:1.35;text-wrap:balance;letter-spacing:var(--wdp-tracking)}
+ .intro{justify-content:space-between;gap:1em;margin:calc(1.23 * var(--wdp-gap)) 0 var(--wdp-gap)}
+ h1{font-size:min(6.5vw,var(--wdp-title))}.intro h1{flex:none}
+ .search{gap:.65em;border-bottom:var(--edge);padding:.45em 0;font-size:.88em;min-width:0}
+ .search input{min-width:0;width:10em;cursor:text;flex:1}
+ .search button{font-weight:600}
+ nav{border-bottom:var(--edge);gap:min(4vw,2.1em)}
+ nav button{gap:.4em;position:relative;padding:.5em 0 .85em;font-weight:600}
+ nav small{font:normal .8em/1 Georgia,serif;color:inherit}
+ nav button[aria-pressed=true]::after{content:"";position:absolute;bottom:calc(-1 * var(--wdp-border));height:3px;width:100%;background:currentColor}
+ .result{justify-content:space-between;gap:1em;margin-top:1em;font-size:.85em}.result button{flex:none}
+ .cover{position:relative;display:block;overflow:hidden;box-shadow:var(--wdp-elevation);border-radius:var(--wdp-radius);width:100%;transition:transform var(--wdp-motion)}
+ .cover svg{display:block;width:100%;height:auto}
+ .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0003,transparent 2%,#fff2 3%,#0002 4%,transparent 6%);border:1px solid #0001}
+ button:hover .cover{transform:translateY(-3px)}
+ .books,.feature{margin-top:var(--wdp-gap)}
+ .books{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(1.35 * var(--wdp-gap)) var(--wdp-gap)}
+ .entry{display:grid;align-content:start;align-items:start;grid-template-columns:1fr auto;gap:.8em .3em}
+ .entry .cover{grid-column:1/-1}
+ .entry b,.meta,.blurb{display:block}
+ .entry b{font-size:1.16em}
+ .meta{font-size:.84em;margin-top:.5em}
+ .go{font:1.15em/1.2 Arial;color:var(--wdp-accent)}
+ .blurb{margin-top:.6em;font-size:.9em;max-width:var(--wdp-measure)}
+ .l1 .books{display:block;margin:0}.l1 .entry{width:100%;align-items:center;grid-template-columns:4em minmax(0,1fr) 1.5em;gap:var(--wdp-gap);padding:var(--wdp-gap) 0;border-bottom:var(--edge)}
+ .l1 .cover{grid-column:auto}.l1 .info{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:0 1em}.l1 .blurb{grid-area:1/2/3;margin:0}
+ .feature{display:grid;grid-template-columns:minmax(0,3fr) minmax(11em,1fr);gap:var(--wdp-gap)}
+ .index{border-left:var(--edge);padding-left:var(--wdp-gap)}
+ .index h3{font-size:.85em;padding-bottom:1em}.index button{width:100%;display:flex;align-items:baseline;gap:1em;padding:.82em .5em;border-top:var(--edge);font-size:.9em}
+ .index button[aria-pressed=true]{background:var(--tint);font-weight:700}
+ .index small{font:14px Georgia,serif}
+ article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.32fr);gap:var(--wdp-gap);align-items:start}
+ article h2,.empty h2{font-size:min(1.9em,var(--wdp-title));margin:.36em 0}
+ p{margin:1.15em 0;max-width:var(--wdp-measure)}
+ .action{background:var(--wdp-accent);color:var(--wdp-paper);font-size:.9em;padding:.68em 1.2em;border-radius:var(--wdp-radius)}
+ .action:hover{background:var(--wdp-ink);color:var(--wdp-paper)}
+ [data-back]:not(.action){margin:var(--wdp-gap) 0}
+ .reader{grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:calc(1.75 * var(--wdp-gap))}
+ .reader h1{margin:.3em 0}.reader .lead{font-family:var(--wdp-heading);font-size:1.15em;color:var(--wdp-accent);margin-top:1.5em}
+ .empty{text-align:center;margin:4em 0}.empty p{margin:1em auto}
+ footer{margin:calc(2 * var(--wdp-gap)) 0 0;padding:1.4em 0 3em;font-size:.78em;border-top:var(--edge);justify-content:space-between;gap:1.2em}
+ dialog{width:min(90vw,400px);color:inherit;background:var(--wdp-paper);border:var(--edge);padding:24px}
+ dialog::backdrop{background:#0005}
+ @media(max-width:930px){.books{grid-template-columns:repeat(3,minmax(0,1fr))}.feature{grid-template-columns:1fr}.index{border:none;padding:0}.l1 .info{display:block}.l1 .blurb{margin-top:.5em}}
+ @media(max-width:660px){.books{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--wdp-gap) min(5vw,var(--wdp-gap))}
+ h1{font-size:min(9vw,var(--wdp-title))}.mark,.go{display:none}.intro{display:block}.search{margin-top:.8em;width:100%}header{gap:1em}.entry{display:block}.entry .info{display:block;margin-top:.7em}.entry b{font-size:1em}
+ nav{justify-content:space-between;gap:0;font-size:min(4vw,1em)}nav button{gap:.25em}
+ .l1 .entry{display:grid;gap:min(4vw,var(--wdp-gap));grid-template-columns:3.7em minmax(0,1fr)}.l1 .info{margin:0}
+ article,.reader{display:block}article>button,article>.cover{width:37%;float:left;margin:0 5% .8em 0}article p{clear:both}.feature .blurb{clear:both;padding-top:.5em}
+ article h2,.empty h2{font-size:min(6.1vw,var(--wdp-title))}.reader h1{font-size:min(7.5vw,var(--wdp-title))}.meta{font-size:.8em}footer{display:block}footer span{display:block}}
+ @media(prefers-reduced-motion:reduce){button,.cover{transition:none}button:hover .cover{transform:none}}
+ </style></head><body><main class="l${kind}">${head}${detail?review():filters+(!list.length?empty:kind===2?feature():shelf())}
+ <footer><span>折页　/　私人读书笔记</span><span>书目、作者及短评均为虚构示例</span></footer>
+ <dialog><h2>关于折页</h2><p>这里收录一名读者的书架和短评。按主题选书，或用书名、作者查找笔记。</p><p>${SITE.boundary}</p><button class="action" data-close>关闭</button></dialog>
+ </main></body></html>`;
+}
+
+// 可复用的状态、选择器和导入导出。
+const schema=1,storageKey='wdp:'+SITE.id+':'+schema;
+let current=preset(0),past=[],future=[],saved=[],locked=new Set(),view=0,page=0,selected=0,baseline=null,comparing=false;
+let timer;
+function notify(msg){$('notice').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',2800)}
+function valid(s){
+ if(!s||typeof s!=='object'||Array.isArray(s)||JSON.stringify(Object.keys(s).sort())!==JSON.stringify(Object.keys(preset(0)).sort()))return false;
+ if(!Number.isInteger(s.layout)||!layouts[s.layout])return false;
+ if(!sets.colors.every(k=>typeof s[k]==='string'&&/^#[\da-f]{6}$/i.test(s[k])))return false;
+ return Object.entries(specs).every(([k,v])=>v.length===2?typeof s[k]==='string'&&Object.hasOwn(v[1],s[k]):
+  Number.isFinite(s[k])&&s[k]>=v[1]&&s[k]<=v[2]&&Math.abs(Math.round((s[k]-v[1])/v[3])-(s[k]-v[1])/v[3])<1e-6);
+}
+function persist(){
+ try{localStorage.setItem(storageKey,JSON.stringify({current,saved,locked:[...locked]}))}
+ catch{$('storeWarning').textContent='浏览器未能存储选择，请导出 JSON 保留配置。'}
+}
+try{
+ const stash=JSON.parse(localStorage.getItem(storageKey));
+ if(stash&&valid(stash.current)&&Array.isArray(stash.saved)&&stash.saved.every(valid)){
+  current=stash.current;saved=stash.saved.slice(0,12);locked=new Set((stash.locked||[]).filter(k=>Object.hasOwn(sets,k)));
+ }
+}catch{$('storeWarning').textContent='本地记录不可用。可从 JSON 恢复。'}
+function commit(s){
+ if(!valid(s))return notify('参数不符合约定，保留当前方案');
+ if(JSON.stringify(current)!==JSON.stringify(s)){past.push(current);if(past.length>80)past.shift();future=[];current=s}
+ comparing=false;sync();
+}
+function switchLayout(i){
+ const s=preset(i);
+ for(const group of locked)for(const key of sets[group])s[key]=current[key];
+ commit(s);
+}
+function luminance(hex){
+ const [r,g,b]=hex.slice(1).match(/../g).map(h=>parseInt(h,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ return .2126*r+.7152*g+.0722*b;
+}
+function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+function change(k,value){commit({...current,[k]:value})}
+function setup(){
+ $('project').textContent=SITE.title+' · 设计预览';
+ $('page').innerHTML=SITE.pages.map((p,i)=>`<option value="${i}">${esc(p)}</option>`).join('');
+ $('layouts').innerHTML=layouts.map((l,i)=>`<button class="layout" data-layout="${i}"><svg aria-hidden="true" viewBox="0 0 50 36"><rect width="50" height="36" rx="3" fill="currentColor" opacity=".07"/><path fill="currentColor" opacity=".77" d="${l.icon}"/></svg><span><b>${esc(l.name)}</b><small>${esc(l.hint)}</small></span></button>`).join('');
+ $('colors').innerHTML=themes.map(([name,paper,ink,accent],i)=>`<button data-theme="${i}"><i class="swatch" style="background:linear-gradient(90deg,${paper} 47%,${ink} 47% 76%,${accent} 76%)"></i>${esc(name)}</button>`).join('');
+ for(const k of sets.colors)$('custom').insertAdjacentHTML('beforeend',`<label class="row">${colorLabels[k]}<input type="color" id="${k}"></label>`);
+ for(const group of ['type','space'])for(const k of sets[group]){
+  const [label,min,max,step]=specs[k];
+  const html=max===undefined?`<label class="row">${label}<select id="${k}">${Object.entries(min).map(([v,name])=>`<option value="${v}">${esc(name)}</option>`).join('')}</select></label>`:
+   `<label class="row" for="${k}">${label}<output id="val-${k}"></output></label><input id="${k}" type="range" min="${min}" max="${max}" step="${step}">`;
+  $(group).insertAdjacentHTML('beforeend',html);
+ }
+ for(const k of [...sets.colors,...Object.keys(specs)]){
+  const el=$(k),read=()=>el.type==='range'?Number(el.value):el.value;
+  el.oninput=()=>{comparing=false;render({...current,[k]:read()})};el.onchange=()=>change(k,read());
+ }
+ document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>switchLayout(+b.dataset.layout));
+ document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>commit({...current,...palette(+b.dataset.theme)}));
+ document.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>{let g=b.dataset.lock;locked.has(g)?locked.delete(g):locked.add(g);sync()});
+ document.querySelectorAll('[data-width]').forEach(b=>b.onclick=()=>{view=+b.dataset.width;resize()});
+ $('recommend').onclick=()=>{switchLayout(0);notify(SITE.recommendation)};
+ $('undo').onclick=()=>{if(past.length){future.push(current);current=past.pop();comparing=false;sync()}};
+ $('redo').onclick=()=>{if(future.length){past.push(current);current=future.pop();comparing=false;sync()}};
+ $('reset').onclick=()=>commit(preset(0));
+ $('page').onchange=()=>{if(!page)homeY=preview.contentWindow.scrollY;page=+$('page').value;render(current,false)};
+ $('save').onclick=()=>{
+  if(saved.length>=12)return notify('已保存 12 份，请移除一份再试');
+  saved.unshift({...current});baseline=saved[0];comparing=false;sync();notify('已保存。调整后点“对比”查看差别。');
+ };
+ $('compare').onclick=()=>{comparing=!comparing;render(current)};
+ $('toggle').onclick=()=>{document.body.classList.toggle('hide');toggleText()};
+ $('expand').onclick=()=>document.body.classList.add('full');
+ $('exit').onclick=()=>document.body.classList.remove('full');
+ $('export').onclick=exportDialog;$('close').onclick=()=>$('dialog').close();
+ $('load').onclick=()=>$('file').click();
+ $('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+   if(f.size>64000)throw Error();
+   const data=JSON.parse(await f.text());
+   if(JSON.stringify(Object.keys(data).sort())!==JSON.stringify(['layoutName','project','values','version'])||data.project!==SITE.id||data.version!==schema||!valid(data.values)||data.layoutName!==layouts[data.values.layout].name)throw Error();
+   commit(data.values);notify('已恢复 JSON 中的设计');
+  }catch{notify('文件损坏、版本或项目不符，当前方案未变')}
+  finally{e.target.value=''}
+ };
+ const compact=matchMedia('(max-width:820px)');if(compact.matches)document.body.classList.add('hide');compact.addEventListener('change',()=>{document.body.classList.toggle('hide',compact.matches);toggleText()});
+ toggleText();window.addEventListener('keydown',escapeFull);
+ new ResizeObserver(resize).observe($('stage'));
+}
+function toggleText(){$('toggle').textContent=document.body.classList.contains('hide')?'设计面板':'收起面板'}
+function escapeFull(e){if(e.key==='Escape')$('exit').click()}
+function resize(){
+ const stage=$('stage'),real=Math.max(1,stage.clientWidth-2),w=view||real,scale=Math.min(1,real/w);
+ const h=Math.max(1,stage.clientHeight-2);
+ Object.assign($('frame').style,{width:Math.round(w*scale)+2+'px',height:h+2+'px'});
+ Object.assign(preview.style,{width:w+'px',height:Math.ceil(h/scale)+'px',transform:'scale('+scale+')'});
+ document.querySelectorAll('[data-width]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.width===view));
+}
+function render(s,keepScroll=true){
+ for(const [k,v] of Object.entries(specs))if(v.length>2)$('val-'+k).textContent=s[k]+v[4];
+ const ratios=[contrast(s.paper,s.ink),contrast(s.paper,s.accent)];
+ $('contrast').textContent='正文 '+ratios[0].toFixed(1)+'∶1，强调色 '+ratios[1].toFixed(1)+'∶1。'+(Math.min(...ratios)<4.5?'对比偏低，建议调整。':'');
+ $('compare').textContent=comparing?'返回当前':baseline?'对比已保存':SITE.original?'对比原版':'对比默认';
+ $('compare').setAttribute('aria-pressed',comparing);
+
+ const pos=keepScroll?preview.contentWindow.scrollY:0;
+ const list=matches();
+ if(!list.includes(selected))selected=list[0]??0;
+ $('page').options[1].disabled=!list.length;
+ if(!list.length)page=0;
+ preview.onload=()=>{
+  const doc=preview.contentDocument;if(!doc)return;
+  doc.addEventListener('keydown',e=>{if(!doc.querySelector('dialog[open]'))escapeFull(e)});
+  const showList=(focus='',y=0)=>{focusTarget=focus;page=0;homeY=y;render(current,false)};
+  const search=()=>{query=doc.querySelector('input').value.trim().slice(0,120);showList('input')};
+  doc.addEventListener('keydown',e=>{if(!e.isComposing&&e.key==='Enter'&&e.target.matches('.search input')){e.preventDefault();search()}});
+  doc.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b)return;
+   if(b.hasAttribute('data-home')){topic='全部';query='';selected=0;showList()}
+   if(b.hasAttribute('data-topic')){topic=topics[+b.dataset.topic];selected=matches()[0]??0;showList(`[data-topic="${b.dataset.topic}"]`)}
+   if(b.hasAttribute('data-search'))search();
+   if(b.hasAttribute('data-clear')){query='';showList('input')}
+   if(b.hasAttribute('data-back'))showList(`[data-book="${selected}"]`,homeY);
+   if(b.hasAttribute('data-pick')){selected=+b.dataset.pick;showList(`[data-pick="${selected}"]`)}
+   if(b.hasAttribute('data-book')){
+    if(!page)homeY=preview.contentWindow.scrollY;
+    selected=+b.dataset.book;page=1;focusTarget='h1';render(current,false)
+   }
+   if(b.hasAttribute('data-about'))doc.querySelector('dialog')?.showModal();
+   if(b.hasAttribute('data-close'))doc.querySelector('dialog')?.close();
+  });
+  preview.contentWindow.scrollTo(0,keepScroll?pos:page?0:homeY);
+  if(focusTarget){const el=doc.querySelector(focusTarget);el?.focus({preventScroll:true});
+   if(el&&(el.getBoundingClientRect().top>=preview.contentWindow.innerHeight||el.getBoundingClientRect().bottom<=0))el.scrollIntoView({block:'nearest'});focusTarget=''}
+ };
+ $('page').value=String(page);
+ preview.srcdoc=paintSite(comparing?(baseline||preset(0)):s,page,selected);
+ resize();
+
+
+}
+function sync(){
+ for(const k of [...sets.colors,...Object.keys(specs)])$(k).value=current[k];
+ $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+ document.querySelectorAll('[data-layout]').forEach(b=>{const on=current.layout===+b.dataset.layout;b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',on)});
+ document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',sets.colors.every(k=>palette(+b.dataset.theme)[k]===current[k])));
+ document.querySelectorAll('[data-lock]').forEach(b=>{const on=locked.has(b.dataset.lock);b.setAttribute('aria-pressed',on);b.textContent=(on?'已锁定':'锁定')+{colors:'配色',type:'排版',space:'细节'}[b.dataset.lock]});
+ $('feedback').textContent=layouts[current.layout].why;
+ $('slots').replaceChildren();
+ if(!saved.length)$('slots').innerHTML='<small>点顶部“保存方案”，在这里切换或移除。</small>';
+ saved.forEach((s,i)=>{
+  const row=document.createElement('div'),apply=document.createElement('button'),remove=document.createElement('button');
+  row.className='group';apply.textContent=`${saved.length-i} · ${layouts[s.layout].name} / ${s.title}px`;
+  apply.onclick=()=>{baseline=s;commit(s)};remove.textContent='移除';
+  remove.onclick=()=>{if(baseline===s)baseline=null;saved.splice(i,1);sync()};
+  row.append(apply,remove);$('slots').append(row);
+ });
+ persist();render(current);
+}
+
+function documents(s){
+ const layout=layouts[s.layout];
+ const items=Object.entries(specs).map(([k,v])=>'- '+v[0]+' · '+(v.length===2?v[1][s[k]]:s[k]+v[4])).join('\n');
+ const colors=sets.colors.map(k=>'- '+colorLabels[k]+' · '+s[k]).join('\n');
+ const pick=`选用「${layout.name}」。${layout.hint}。${layout.why}`;
+ const product=`# ${SITE.title}\n\n面向${SITE.audience}。\n\n主要任务是${SITE.task}\n\n${SITE.boundary}\n`;
+ const rules=`${SITE.rule}\n\n书封使用 200∶285 的竖版比例，书名完整换行。主题选中项使用强调色和下划线，键盘焦点使用外轮廓。导读开关控制首页附加的一句话。主题书架在 930px 及以下切至三列，660px 及以下切至双列。短评目录保留单列，单篇选读在平板上把侧栏移至正文下方。悬停时书封上移 3px，遵循减少动态效果设置。示例数据须标注虚构。\n`;
+ const summary=`${pick}\n\n${rules}\n## 颜色\n\n${colors}\n\n## 字体、间距和组件\n\n${items}\n`;
+ return {
+  'PRODUCT.md':product,
+  'DESIGN.md':'# '+SITE.title+' · 设计规范\n\n'+summary+'\n## 预览使用的变量\n\n~~~css\n'+variables(s)+'\n~~~\n',
+  'design-tokens.json':JSON.stringify({version:schema,project:SITE.id,layoutName:layout.name,values:s},null,2)+'\n',
+  'variables.css':variables(s)+'\n',
+  'design-prompt.md':product+'\n请把以下设计用于我指定的页面，保留已有功能和数据。映射到现有组件，逐项核对配色、版式与字号。在 390、768 和 1440 像素宽度下按主题选书、搜索、打开短评并返回。验证空结果可清除搜索，长标题可完整阅读。报告未验证项。\n\n'+summary
+ };
+}
+function exportDialog(){
+ if(comparing){comparing=false;render(current)}
+ $('downloads').replaceChildren();$('exportNote').textContent='导出的是当前编辑方案。';
+ for(const [name,data] of Object.entries(documents(current))){
+  const b=document.createElement('button');b.textContent='↓　'+name;
+  b.onclick=()=>{
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));
+   a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+   $('exportNote').textContent='已请求下载 '+name+'。';
+  };
+  $('downloads').append(b);
+ }
+ $('dialog').showModal();
+}
+baseline=saved[0]||null;setup();sync();
+</script>
+</body></html>
+

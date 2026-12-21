@@ -1,0 +1,25 @@
+name: 问题反馈
+description: 工作台打不开、操作无效、导出不一致等问题
+title: "[问题] "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 操作系统、浏览器、Skill 版本和使用入口
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请写明使用内置示例、新项目还是已有网站。不要上传账号、密钥、项目源码或含隐私的截图。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期和实际表现
+      description: 如涉及布局，请补充窗口宽度、方案名称及脱敏截图。
+    validations:
+      required: true
